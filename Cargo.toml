@@ -1,8 +1,8 @@
 [package]
 name = "codex-quota-mcp"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
-description = "Ultra-lightweight native Rust Antigravity MCP App server for live OpenAI Codex (ChatGPT subscription) quota monitoring"
+description = "Ultra-lightweight native Rust Antigravity MCP App HUD for live OpenAI Codex quota monitoring & AI Reset Alert radar"
 license = "MIT"
 repository = "https://github.com/Nolange1996/antigravity-codex-quota"
 

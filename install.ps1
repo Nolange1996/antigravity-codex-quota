@@ -37,6 +37,19 @@ if ($codexFound) {
 
 New-Item -ItemType Directory -Force -Path $binDir, $assetsDir, $skillsDir | Out-Null
 
+# Safely rotate existing binary on Windows in case Antigravity currently holds a file lock on it
+$oldExe = "$exeTarget.old"
+if (Test-Path $oldExe) { Remove-Item $oldExe -Force -ErrorAction SilentlyContinue }
+if (Test-Path $exeTarget) {
+    try {
+        Move-Item -Path $exeTarget -Destination $oldExe -Force
+    } catch {
+        Stop-Process -Name "codex-quota-mcp" -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 300
+        Remove-Item $exeTarget -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $localCargo = Join-Path $scriptRoot "Cargo.toml"
 

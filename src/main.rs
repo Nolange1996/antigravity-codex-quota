@@ -1,3 +1,4 @@
+mod alerts;
 mod cache;
 mod codex;
 mod mcp;
@@ -46,6 +47,7 @@ fn parse_data_dir() -> PathBuf {
 
 fn main() {
     let data_dir = parse_data_dir();
-    let manager = Arc::new(cache::QuotaManager::new(data_dir));
-    mcp::run_stdio_loop(manager);
+    let alerts_mgr = Arc::new(alerts::AlertsManager::new(&data_dir));
+    let quota_mgr = Arc::new(cache::QuotaManager::new(data_dir, Arc::clone(&alerts_mgr)));
+    mcp::run_stdio_loop(quota_mgr, alerts_mgr);
 }

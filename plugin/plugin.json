@@ -1,14 +1,14 @@
 {
   "name": "codex-quota",
-  "displayName": "Codex 额度监控",
-  "version": "2.0.0",
-  "description": "Ultra-lightweight native Rust Antigravity MCP App HUD for live OpenAI Codex (ChatGPT subscription) 5-hour & 7-day quotas, pace indicators, and reset countdowns.",
+  "displayName": "Codex 额度监控 & AI 哨兵",
+  "version": "2.1.0",
+  "description": "Ultra-lightweight native Rust Antigravity MCP App HUD for live OpenAI Codex 5-hour & 7-day quotas, pace indicators, official Codex/Gemini/Claude health lights, and AI Reset Alert bonus reset radar.",
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/Nolange1996/antigravity-codex-quota",
   "repository": "https://github.com/Nolange1996/antigravity-codex-quota",
   "suggestedPrompts": [
-    "查看我的 Codex 当前剩余额度",
+    "查看我的 Codex 当前剩余额度与 AI 重置哨兵",
     "打开 Codex 额度监控侧边栏面板",
-    "刷新并检查我的 Codex 5 小时和 7 天配额节奏"
+    "刷新并检查 Codex 限额、三大平台状态与最新福利重置"
   ]
 }

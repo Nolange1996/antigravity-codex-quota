@@ -1,3 +1,4 @@
+use crate::alerts::{AlertsEnvelope, AlertsManager};
 use crate::codex::{self, CreditsInfo, ExtraLimit, QuotaData, WindowQuota};
 use serde::Serialize;
 use std::fs;
@@ -34,6 +35,7 @@ pub struct QuotaEnvelope {
     pub reset_credits_count: u64,
     pub cooldown_remaining_secs: u64,
     pub error: Option<String>,
+    pub alerts: AlertsEnvelope,
 }
 
 struct InnerState {
@@ -48,15 +50,17 @@ struct InnerState {
 
 pub struct QuotaManager {
     cache_file: PathBuf,
+    alerts: Arc<AlertsManager>,
     state: Mutex<InnerState>,
 }
 
 impl QuotaManager {
-    pub fn new(data_dir: PathBuf) -> Self {
+    pub fn new(data_dir: PathBuf, alerts: Arc<AlertsManager>) -> Self {
         let cache_file = data_dir.join("quota_cache.json");
         let loaded = load_disk_cache(&cache_file);
         Self {
             cache_file,
+            alerts,
             state: Mutex::new(InnerState {
                 cached: loaded,
                 cache_source: "disk",
@@ -93,13 +97,15 @@ impl QuotaManager {
             self.spawn_refresh_worker();
         }
 
-        self.build_envelope(t0)
+        let alerts_env = self.alerts.snapshot(true);
+        self.build_envelope(t0, alerts_env)
     }
 
     /// Pure RAM status check (< 0.2ms) for frontend polling while `refreshing == true`.
     pub fn status_only(&self) -> QuotaEnvelope {
         let t0 = Instant::now();
-        self.build_envelope(t0)
+        let alerts_env = self.alerts.snapshot(false);
+        self.build_envelope(t0, alerts_env)
     }
 
     /// Manual / scheduled refresh respecting cooldown & single-flight deduplication.
@@ -128,7 +134,13 @@ impl QuotaManager {
             self.spawn_refresh_worker();
         }
 
-        self.build_envelope(t0)
+        let alerts_env = self.alerts.snapshot(true);
+        self.build_envelope(t0, alerts_env)
+    }
+
+    pub fn build_with_alerts(&self, alerts_env: AlertsEnvelope) -> QuotaEnvelope {
+        let t0 = Instant::now();
+        self.build_envelope(t0, alerts_env)
     }
 
     fn spawn_refresh_worker(self: &Arc<Self>) {
@@ -141,6 +153,7 @@ impl QuotaManager {
             match res {
                 Ok(data) => {
                     let _ = save_disk_cache(&mgr.cache_file, &data);
+                    mgr.alerts.observe_personal_quota(&data);
                     st.cached = Some(data);
                     st.cache_source = "live";
                     st.last_error = None;
@@ -160,7 +173,7 @@ impl QuotaManager {
         });
     }
 
-    fn build_envelope(&self, t0: Instant) -> QuotaEnvelope {
+    fn build_envelope(&self, t0: Instant, alerts: AlertsEnvelope) -> QuotaEnvelope {
         let now = codex::now_unix();
         let st = self.state.lock().unwrap();
         let serve_ms = ((t0.elapsed().as_secs_f64() * 1000.0) * 100.0).round() / 100.0;
@@ -196,6 +209,7 @@ impl QuotaManager {
                 reset_credits_count: d.reset_credits_count,
                 cooldown_remaining_secs: cooldown_remaining,
                 error: st.last_error.clone(),
+                alerts,
             }
         } else if st.in_flight {
             QuotaEnvelope {
@@ -219,6 +233,7 @@ impl QuotaManager {
                 reset_credits_count: 0,
                 cooldown_remaining_secs: 0,
                 error: None,
+                alerts,
             }
         } else {
             QuotaEnvelope {
@@ -245,6 +260,7 @@ impl QuotaManager {
                     .last_error
                     .clone()
                     .or_else(|| Some("暂无缓存数据，请点击刷新".to_string())),
+                alerts,
             }
         }
     }

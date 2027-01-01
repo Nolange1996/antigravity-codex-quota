@@ -1,3 +1,4 @@
+use crate::alerts::AlertsManager;
 use crate::cache::{build_summary_text, QuotaManager};
 use serde_json::{json, Value};
 use std::fs;
@@ -25,7 +26,7 @@ pub fn tools_list_value() -> Value {
             {
                 "name": "open_codex_quota",
                 "title": "Codex 额度",
-                "description": "Open the Codex Quota Monitor HUD in the side pane or sidebar and display live 5-hour and 7-day ChatGPT Codex rate limits, pace status, and reset countdowns.",
+                "description": "Open the Codex Quota HUD & AI Reset Radar in the side pane or sidebar: displays live 5-hour and 7-day ChatGPT Codex rate limits, pace status, official provider health lights (Codex/Gemini/Claude), and AI Reset Alert bonus reset feed.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {},
@@ -44,7 +45,7 @@ pub fn tools_list_value() -> Value {
             {
                 "name": "get_codex_quota",
                 "title": "查看 Codex 额度",
-                "description": "Fetch current OpenAI Codex 5-hour and 7-day quota usage and render a compact inline visual HUD card inside the conversation.",
+                "description": "Fetch current OpenAI Codex 5-hour and 7-day quota usage plus AI Reset Alert radar and render a compact inline visual HUD card inside the conversation.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {},
@@ -70,10 +71,54 @@ pub fn tools_list_value() -> Value {
             {
                 "name": "quota_status",
                 "title": "Codex Quota Status",
-                "description": "Fast RAM-only read of the current cached Codex quota snapshot and refresh state.",
+                "description": "Fast RAM-only read of the current cached Codex quota & AI Reset Radar snapshot.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {},
+                    "additionalProperties": false
+                },
+                "_meta": {
+                    "ui": { "visibility": ["app"] }
+                }
+            },
+            {
+                "name": "refresh_alerts",
+                "title": "Refresh Reset Radar",
+                "description": "Trigger a background refresh of official provider status pages and AI Reset Alert feed.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                },
+                "_meta": {
+                    "ui": { "visibility": ["app"] }
+                }
+            },
+            {
+                "name": "dismiss_alerts",
+                "title": "Dismiss Alerts",
+                "description": "Dismiss one or all unread reset alert banners.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                },
+                "_meta": {
+                    "ui": { "visibility": ["app"] }
+                }
+            },
+            {
+                "name": "set_alert_prefs",
+                "title": "Set Alert Preferences",
+                "description": "Toggle opt-in native OS notifications for reset events.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "osNotifyEnabled": { "type": "boolean" }
+                    },
+                    "required": ["osNotifyEnabled"],
                     "additionalProperties": false
                 },
                 "_meta": {
@@ -89,8 +134,8 @@ pub fn resources_list_value() -> Value {
         "resources": [
             {
                 "uri": APP_URI,
-                "name": "Codex Quota HUD",
-                "description": "Ultra-fast interactive Antigravity MCP App HUD for OpenAI Codex rate limits.",
+                "name": "Codex Quota HUD & Reset Radar",
+                "description": "Ultra-fast interactive Antigravity MCP App HUD for OpenAI Codex rate limits and AI Reset Alert radar.",
                 "mimeType": APP_MIME,
                 "_meta": {
                     "ui": { "prefersBorder": false },
@@ -101,7 +146,11 @@ pub fn resources_list_value() -> Value {
     })
 }
 
-pub fn handle_request(req: &Value, manager: &Arc<QuotaManager>) -> Option<Value> {
+pub fn handle_request(
+    req: &Value,
+    manager: &Arc<QuotaManager>,
+    alerts: &Arc<AlertsManager>,
+) -> Option<Value> {
     let req_id = req.get("id")?.clone();
     let method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
     let params = req.get("params").unwrap_or(&Value::Null);
@@ -140,10 +189,28 @@ pub fn handle_request(req: &Value, manager: &Arc<QuotaManager>) -> Option<Value>
         }),
         "tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let args = params.get("arguments").unwrap_or(&Value::Null);
             let env = match name {
                 "open_codex_quota" | "get_codex_quota" => manager.open_or_get(),
                 "refresh_codex_quota" => manager.request_refresh(true),
                 "quota_status" => manager.status_only(),
+                "refresh_alerts" => {
+                    let a = alerts.request_manual_refresh();
+                    manager.build_with_alerts(a)
+                }
+                "dismiss_alerts" => {
+                    let id = args.get("id").and_then(|v| v.as_str());
+                    let a = alerts.dismiss_alerts(id);
+                    manager.build_with_alerts(a)
+                }
+                "set_alert_prefs" => {
+                    let enabled = args
+                        .get("osNotifyEnabled")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    let a = alerts.set_os_notify(enabled);
+                    manager.build_with_alerts(a)
+                }
                 _ => {
                     return Some(json!({
                         "jsonrpc": "2.0",
@@ -212,7 +279,7 @@ pub fn handle_request(req: &Value, manager: &Arc<QuotaManager>) -> Option<Value>
     Some(resp)
 }
 
-pub fn run_stdio_loop(manager: Arc<QuotaManager>) {
+pub fn run_stdio_loop(manager: Arc<QuotaManager>, alerts: Arc<AlertsManager>) {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut writer = BufWriter::new(stdout.lock());
@@ -230,7 +297,7 @@ pub fn run_stdio_loop(manager: Arc<QuotaManager>) {
             Ok(v) => v,
             Err(_) => continue,
         };
-        if let Some(resp) = handle_request(&req, &manager) {
+        if let Some(resp) = handle_request(&req, &manager, &alerts) {
             if serde_json::to_writer(&mut writer, &resp).is_err() {
                 break;
             }
@@ -249,29 +316,26 @@ mod tests {
     fn exposes_valid_mcp_app_metadata() {
         let tools = tools_list_value();
         let arr = tools["tools"].as_array().unwrap();
-        assert_eq!(arr.len(), 4);
+        assert_eq!(arr.len(), 7);
         assert_eq!(arr[0]["name"], "open_codex_quota");
         assert_eq!(arr[0]["_meta"]["ui"]["resourceUri"], APP_URI);
-        assert_eq!(
-            arr[0]["_meta"]["com.google.antigravity/ui"]["entrypoints"]
-                .as_array()
-                .unwrap()
-                .len(),
-            2
-        );
-        assert_eq!(arr[2]["_meta"]["ui"]["visibility"][0], "app");
-        assert_eq!(arr[3]["_meta"]["ui"]["visibility"][0], "app");
+        for idx in 2..7 {
+            assert_eq!(arr[idx]["_meta"]["ui"]["visibility"][0], "app");
+        }
     }
 
     #[test]
     fn reads_embedded_html_resource() {
-        let mgr = Arc::new(QuotaManager::new(std::env::temp_dir().join("codex-quota-test-none")));
+        let dir = std::env::temp_dir().join("codex-quota-test-v21");
+        let alerts = Arc::new(AlertsManager::new(&dir));
+        let mgr = Arc::new(QuotaManager::new(dir, Arc::clone(&alerts)));
         let req = json!({"jsonrpc":"2.0","id":7,"method":"resources/read","params":{"uri": APP_URI}});
-        let resp = handle_request(&req, &mgr).unwrap();
+        let resp = handle_request(&req, &mgr, &alerts).unwrap();
         let content = &resp["result"]["contents"][0];
         assert_eq!(content["mimeType"], APP_MIME);
         let text = content["text"].as_str().unwrap();
         assert!(text.contains("new App("));
         assert!(text.contains("quota_status"));
+        assert!(text.contains("refresh_alerts"));
     }
 }

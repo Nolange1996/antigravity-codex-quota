@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Codex 额度 HUD</title>
+<title>Codex 额度 HUD &amp; AI 哨兵</title>
 <style>
   :root {
     --bg-0: var(--color-background-primary, #0d1017);
@@ -41,7 +41,7 @@
     padding: 10px 12px 12px;
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
   }
 
   /* Compact top bar */
@@ -127,15 +127,8 @@
     border-color: rgba(16, 185, 129, 0.45);
   }
 
-  .icon-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .icon-btn.active {
-    color: var(--ok);
-    border-color: rgba(16, 185, 129, 0.4);
-  }
+  .icon-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .icon-btn.active { color: var(--ok); border-color: rgba(16, 185, 129, 0.4); }
 
   .spin { animation: spin 0.75s linear infinite; }
   @keyframes spin {
@@ -143,7 +136,50 @@
     to { transform: rotate(360deg); }
   }
 
-  /* Quota cards grid: stacked in narrow side pane, 2-col in wide sidebar */
+  /* Dismissible unread reset alert banner */
+  .alert-banner {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.12));
+    border: 1px solid rgba(16, 185, 129, 0.42);
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .alert-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .alert-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ok);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .alert-detail {
+    font-size: 11px;
+    color: var(--fg-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .alert-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Quota cards grid */
   .windows {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -159,10 +195,7 @@
     flex-direction: column;
     gap: 7px;
   }
-
-  .wcard.danger {
-    border-color: rgba(239, 68, 68, 0.5);
-  }
+  .wcard.danger { border-color: rgba(239, 68, 68, 0.5); }
 
   .whead {
     display: flex;
@@ -188,11 +221,7 @@
     gap: 4px;
     white-space: nowrap;
   }
-
-  .wreset strong {
-    color: var(--fg-0);
-    font-weight: 600;
-  }
+  .wreset strong { color: var(--fg-0); font-weight: 600; }
 
   .wmetric {
     display: flex;
@@ -201,11 +230,7 @@
     gap: 8px;
   }
 
-  .pct-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-  }
+  .pct-wrap { display: flex; align-items: baseline; gap: 5px; }
 
   .pct-num {
     font-size: 27px;
@@ -218,11 +243,7 @@
   .pct-num.warn { color: var(--warn); }
   .pct-num.danger { color: var(--danger); }
 
-  .pct-sub {
-    font-size: 11px;
-    color: var(--fg-2);
-    font-weight: 500;
-  }
+  .pct-sub { font-size: 11px; color: var(--fg-2); font-weight: 500; }
 
   .pace-pill {
     font-size: 11px;
@@ -234,20 +255,10 @@
     gap: 4px;
     white-space: nowrap;
   }
-  .pace-pill.ok {
-    background: rgba(16, 185, 129, 0.13);
-    color: var(--ok);
-  }
-  .pace-pill.warn {
-    background: rgba(245, 158, 11, 0.14);
-    color: var(--warn);
-  }
-  .pace-pill.danger {
-    background: rgba(239, 68, 68, 0.15);
-    color: var(--danger);
-  }
+  .pace-pill.ok { background: rgba(16, 185, 129, 0.13); color: var(--ok); }
+  .pace-pill.warn { background: rgba(245, 158, 11, 0.14); color: var(--warn); }
+  .pace-pill.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
 
-  /* Dual-layer progress bar with time-remaining pace marker */
   .bar-outer {
     position: relative;
     height: 10px;
@@ -295,6 +306,239 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* AI Sentinel / Reset Radar compact card */
+  .radar-box {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-0);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .provider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .provider-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .prov-pill {
+    appearance: none;
+    background: var(--bg-2);
+    color: var(--fg-0);
+    border: 1px solid var(--bd-1);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .prov-pill:hover { border-color: rgba(16, 185, 129, 0.45); }
+
+  .pdot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: var(--fg-2);
+    flex-shrink: 0;
+  }
+  .pdot.ok { background: var(--ok); }
+  .pdot.degraded { background: var(--warn); }
+  .pdot.outage { background: var(--danger); }
+
+  .latest-reset-btn {
+    appearance: none;
+    width: 100%;
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    border-radius: 8px;
+    padding: 6px 9px;
+    color: var(--fg-0);
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    transition: border-color 0.14s ease;
+  }
+  .latest-reset-btn:hover { border-color: rgba(6, 182, 212, 0.45); }
+
+  .latest-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .latest-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge-count {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(6, 182, 212, 0.15);
+    color: var(--cyan);
+    flex-shrink: 0;
+  }
+
+  /* Expandable Reset Radar drawer */
+  .radar-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 6px;
+    border-top: 1px solid var(--bd-1);
+  }
+
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .filters {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .fbtn {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--bd-1);
+    border-radius: 6px;
+    color: var(--fg-1);
+    font-size: 10.5px;
+    font-family: inherit;
+    padding: 2px 7px;
+    cursor: pointer;
+  }
+  .fbtn:hover { background: var(--bg-2); color: var(--fg-0); }
+  .fbtn.active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.38);
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  .incident-note {
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 11px;
+    color: var(--fg-0);
+  }
+
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 196px;
+    overflow-y: auto;
+  }
+
+  .event-item {
+    appearance: none;
+    width: 100%;
+    background: var(--bg-0);
+    border: 1px solid var(--bd-1);
+    border-radius: 7px;
+    padding: 6px 8px;
+    color: var(--fg-0);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .event-item:hover {
+    background: var(--bg-2);
+    border-color: rgba(6, 182, 212, 0.45);
+  }
+
+  .ev-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .ev-prov {
+    font-size: 10px;
+    font-weight: 650;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--bg-2);
+    color: var(--cyan);
+  }
+  .ev-prov.gemini { color: #a78bfa; }
+  .ev-prov.claude { color: #fb923c; }
+
+  .ev-date {
+    font-size: 10.5px;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ev-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fg-0);
+  }
+
+  .ev-scope {
+    font-size: 10.5px;
+    color: var(--fg-2);
+  }
+
+  .radar-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 10.5px;
+    color: var(--fg-2);
+  }
+
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--fg-1);
+    font-size: 10.5px;
+  }
+
   /* Bottom compact status bar */
   .statusbar {
     display: flex;
@@ -321,10 +565,7 @@
     background: var(--ok);
     flex-shrink: 0;
   }
-  .dot.syncing {
-    background: var(--cyan);
-    animation: pulse 1s ease-in-out infinite;
-  }
+  .dot.syncing { background: var(--cyan); animation: pulse 1s ease-in-out infinite; }
   .dot.warn { background: var(--warn); }
   .dot.danger { background: var(--danger); }
 
@@ -350,17 +591,14 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  .pill-btn:hover {
-    background: var(--bg-2);
-    color: var(--fg-0);
-  }
+  .pill-btn:hover { background: var(--bg-2); color: var(--fg-0); }
 
   /* Collapsible details drawer */
   .details {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-top: 2px;
+    padding-top: 4px;
     border-top: 1px solid var(--bd-1);
   }
 
@@ -379,16 +617,10 @@
     flex-direction: column;
     gap: 1px;
   }
-
   .mk { font-size: 10px; color: var(--fg-2); }
   .mv { font-size: 12px; font-weight: 650; color: var(--fg-0); font-variant-numeric: tabular-nums; }
 
-  .extra-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
+  .extra-list { display: flex; flex-direction: column; gap: 5px; }
   .extra-row {
     background: var(--bg-1);
     border: 1px solid var(--bd-1);
@@ -470,13 +702,24 @@
     </div>
 
     <div class="actions">
-      <button id="refreshBtn" class="icon-btn" type="button" title="刷新实时额度">
+      <button id="refreshBtn" class="icon-btn" type="button" title="刷新 Codex 实时额度">
         <svg id="refreshIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
           <polyline points="21 3 21 9 15 9"/>
         </svg>
       </button>
       <button id="detailsToggle" class="icon-btn" type="button" title="展开/收起详情">详情</button>
+    </div>
+  </div>
+
+  <div id="alertBanner" class="alert-banner hidden">
+    <div class="alert-body">
+      <div id="alertTitle" class="alert-title"></div>
+      <div id="alertDetail" class="alert-detail"></div>
+    </div>
+    <div class="alert-actions">
+      <button id="alertOpenBtn" class="pill-btn hidden" type="button">查看</button>
+      <button id="alertDismissBtn" class="pill-btn" type="button" title="关闭提醒">×</button>
     </div>
   </div>
 
@@ -493,6 +736,43 @@
 
   <div id="windowsArea" class="windows hidden"></div>
 
+  <!-- AI Sentinel / Reset Radar compact bar -->
+  <div id="radarBox" class="radar-box hidden">
+    <div class="provider-row">
+      <div id="providerPills" class="provider-pills"></div>
+      <button id="radarRefreshBtn" class="pill-btn" type="button" title="刷新服务状态与重置哨兵">哨兵 ↻</button>
+    </div>
+
+    <button id="latestResetBtn" class="latest-reset-btn" type="button">
+      <span class="latest-left">
+        <span>🎁</span>
+        <span id="latestResetText" class="latest-text">重置哨兵 · 正在同步公开情报…</span>
+      </span>
+      <span id="radarChevron" class="badge-count">展开</span>
+    </button>
+
+    <div id="radarDrawer" class="radar-drawer hidden">
+      <div id="incidentArea" class="incident-note hidden"></div>
+      <div class="filter-bar">
+        <div id="radarFilters" class="filters">
+          <button class="fbtn active" data-filter="all" type="button">全部</button>
+          <button class="fbtn" data-filter="codex" type="button">Codex</button>
+          <button class="fbtn" data-filter="gemini" type="button">Gemini/AGY</button>
+          <button class="fbtn" data-filter="claude" type="button">Claude</button>
+        </div>
+        <label class="toggle-label" title="开启后在窗口满血、收到重置卡或有全网福利重置时弹系统通知">
+          <input id="osNotifyCheck" type="checkbox" />
+          <span>桌面弹窗提醒</span>
+        </label>
+      </div>
+      <div id="eventList" class="event-list"></div>
+      <div class="radar-foot">
+        <span id="radarUpdated">情报待同步</span>
+        <button id="sentinelSiteBtn" class="link-btn hidden" type="button">来源：AI 哨兵 ↗</button>
+      </div>
+    </div>
+  </div>
+
   <div class="statusbar">
     <div class="status-left">
       <span id="statusDot" class="dot syncing"></span>
@@ -505,7 +785,7 @@
     <div id="extraArea" class="extra-list hidden"></div>
     <div id="metaGrid" class="meta-grid"></div>
     <div class="details-foot">
-      <span id="paceLegend">刻度线 = 窗口剩余时间基准（条在刻度右侧 = 节奏充裕）</span>
+      <span>刻度线 = 窗口剩余时间基准（条在刻度右侧 = 节奏充裕）</span>
       <button id="officialBtn" class="link-btn hidden" type="button">
         <span>官方用量页</span>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
@@ -522,7 +802,15 @@
 __SDK_BUNDLE__
 __SDK_BRIDGE__
 
-const app = new App({ name: "Codex 额度 HUD", version: "2.0.0" }, {});
+const app = new App({ name: "Codex 额度 HUD & AI 哨兵", version: "2.1.0" }, {});
+
+const ALLOWED_LINK_HOSTS = new Set([
+  "airesetalert.com",
+  "status.openai.com",
+  "status.claude.com",
+  "status.cloud.google.com",
+  "chatgpt.com",
+]);
 
 const AUTO_MODES = [
   { sec: 120, label: "自动 2m" },
@@ -532,13 +820,18 @@ const AUTO_MODES = [
 
 let autoIdx = 0;
 let latest = null;
-let detailsOpen = window.innerWidth >= 540;
+let detailsOpen = window.innerWidth >= 560;
+let radarOpen = false;
+let radarFilter = "all";
 let canCallTools = false;
+let canOpenLinks = false;
 let pollTimer = null;
 let autoTimer = null;
 let tickTimer = null;
 let sawInitialResult = false;
 let cooldownToastTimer = null;
+let activeAlertUrl = null;
+let activeAlertId = null;
 
 const el = {
   planTag: document.getElementById("planTag"),
@@ -546,11 +839,29 @@ const el = {
   refreshBtn: document.getElementById("refreshBtn"),
   refreshIcon: document.getElementById("refreshIcon"),
   detailsToggle: document.getElementById("detailsToggle"),
+  alertBanner: document.getElementById("alertBanner"),
+  alertTitle: document.getElementById("alertTitle"),
+  alertDetail: document.getElementById("alertDetail"),
+  alertOpenBtn: document.getElementById("alertOpenBtn"),
+  alertDismissBtn: document.getElementById("alertDismissBtn"),
   skeletonArea: document.getElementById("skeletonArea"),
   errorArea: document.getElementById("errorArea"),
   errorText: document.getElementById("errorText"),
   retryBtn: document.getElementById("retryBtn"),
   windowsArea: document.getElementById("windowsArea"),
+  radarBox: document.getElementById("radarBox"),
+  providerPills: document.getElementById("providerPills"),
+  radarRefreshBtn: document.getElementById("radarRefreshBtn"),
+  latestResetBtn: document.getElementById("latestResetBtn"),
+  latestResetText: document.getElementById("latestResetText"),
+  radarChevron: document.getElementById("radarChevron"),
+  radarDrawer: document.getElementById("radarDrawer"),
+  incidentArea: document.getElementById("incidentArea"),
+  radarFilters: document.getElementById("radarFilters"),
+  osNotifyCheck: document.getElementById("osNotifyCheck"),
+  eventList: document.getElementById("eventList"),
+  radarUpdated: document.getElementById("radarUpdated"),
+  sentinelSiteBtn: document.getElementById("sentinelSiteBtn"),
   statusDot: document.getElementById("statusDot"),
   statusMsg: document.getElementById("statusMsg"),
   autoBtn: document.getElementById("autoBtn"),
@@ -575,9 +886,31 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
+function isAllowedHttpsUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && ALLOWED_LINK_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function safeOpenLink(url) {
+  if (!canOpenLinks || !isAllowedHttpsUrl(url)) return;
+  try {
+    await app.openLink({ url });
+  } catch {}
+}
+
 function syncDetailsVisibility() {
   el.detailsArea.classList.toggle("hidden", !detailsOpen || !latest || latest.pending || !latest.ok);
   el.detailsToggle.classList.toggle("active", detailsOpen);
+}
+
+function syncRadarDrawerVisibility() {
+  el.radarDrawer.classList.toggle("hidden", !radarOpen);
+  const count = latest?.alerts?.events?.length || 0;
+  el.radarChevron.textContent = radarOpen ? "收起" : (count > 0 ? `${count} 条 ›` : "展开");
 }
 
 function computeTimeLeftPct(win) {
@@ -589,9 +922,7 @@ function computeTimeLeftPct(win) {
 }
 
 function evaluatePace(remPct, timeLeftPct) {
-  if (remPct <= 20) {
-    return { cls: "danger", icon: "●", label: "额度紧张" };
-  }
+  if (remPct <= 20) return { cls: "danger", icon: "●", label: "额度紧张" };
   if (timeLeftPct !== null) {
     const delta = remPct - timeLeftPct;
     if (delta < -15) return { cls: "danger", icon: "●", label: "消耗过快" };
@@ -631,9 +962,9 @@ function formatResetClock(resetsAt) {
   }
 }
 
-function formatAge(fetchedAt) {
-  if (!fetchedAt) return "尚未同步";
-  const diff = Math.max(0, Math.floor(Date.now() / 1000 - fetchedAt));
+function formatAge(ts) {
+  if (!ts) return "尚未同步";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000 - ts));
   if (diff < 5) return "刚刚更新";
   if (diff < 60) return `${diff} 秒前更新`;
   const m = Math.floor(diff / 60);
@@ -650,7 +981,7 @@ function renderWindowCard(win, idx) {
   const clk = formatResetClock(win.resetsAt);
   const markerHtml =
     timeLeftPct !== null
-      ? `<div class="time-marker" data-marker="${idx}" style="left:${timeLeftPct.toFixed(1)}%" title="时间基准：窗口剩余 ${Math.round(timeLeftPct)}% 时间"></div>`
+      ? `<div class="time-marker" style="left:${timeLeftPct.toFixed(1)}%" title="时间基准：窗口剩余 ${Math.round(timeLeftPct)}% 时间"></div>`
       : "";
 
   return `
@@ -680,6 +1011,90 @@ function renderWindowCard(win, idx) {
   `;
 }
 
+function renderAlertsSection(alerts) {
+  if (!alerts) {
+    el.radarBox.classList.add("hidden");
+    el.alertBanner.classList.add("hidden");
+    return;
+  }
+
+  // Unread alert banner
+  const unread = Array.isArray(alerts.unreadAlerts) ? alerts.unreadAlerts : [];
+  if (unread.length > 0) {
+    const top = unread[0];
+    activeAlertId = top.id;
+    activeAlertUrl = top.url && isAllowedHttpsUrl(top.url) ? top.url : null;
+    el.alertTitle.textContent = `🎉 ${top.title}${unread.length > 1 ? ` (+${unread.length - 1})` : ""}`;
+    el.alertDetail.textContent = top.detail || "";
+    el.alertOpenBtn.classList.toggle("hidden", !(canOpenLinks && activeAlertUrl));
+    el.alertBanner.classList.remove("hidden");
+  } else {
+    activeAlertId = null;
+    activeAlertUrl = null;
+    el.alertBanner.classList.add("hidden");
+  }
+
+  el.radarBox.classList.remove("hidden");
+  el.radarRefreshBtn.disabled = Boolean(alerts.refreshing);
+  el.radarRefreshBtn.textContent = alerts.refreshing ? "同步中…" : "哨兵 ↻";
+  el.osNotifyCheck.checked = Boolean(alerts.osNotifyEnabled);
+
+  // Provider status dots
+  const providers = Array.isArray(alerts.providers) ? alerts.providers : [];
+  el.providerPills.innerHTML = providers
+    .map((p) => {
+      const tip = p.incident ? `${p.description} — ${p.incident}` : p.description;
+      return `<button class="prov-pill" type="button" data-open-url="${escapeHtml(p.statusUrl)}" title="${escapeHtml(tip)}"><span class="pdot ${escapeHtml(p.level)}"></span><span>${escapeHtml(p.name)}</span></button>`;
+    })
+    .join("");
+
+  // Active incidents summary inside drawer
+  const activeIncidents = providers.filter((p) => p.level === "degraded" || p.level === "outage");
+  if (activeIncidents.length > 0) {
+    el.incidentArea.classList.remove("hidden");
+    el.incidentArea.textContent = activeIncidents
+      .map((p) => `${p.name}: ${p.incident || p.description}`)
+      .join(" | ");
+  } else {
+    el.incidentArea.classList.add("hidden");
+    el.incidentArea.textContent = "";
+  }
+
+  // Latest bonus reset highlight
+  const lr = alerts.latestReset;
+  if (lr) {
+    el.latestResetText.textContent = `最新重置 · [${lr.providerLabel}] ${lr.dateTime} ${lr.title}`.trim();
+  } else if (alerts.refreshing) {
+    el.latestResetText.textContent = "重置哨兵 · 正在同步 AI 哨兵公开情报…";
+  } else {
+    el.latestResetText.textContent = "重置哨兵 · 暂无公开重置记录";
+  }
+
+  // Event timeline list filtered by provider
+  const allEvents = Array.isArray(alerts.events) ? alerts.events : [];
+  const filtered = radarFilter === "all" ? allEvents : allEvents.filter((e) => e.provider === radarFilter);
+  if (filtered.length > 0) {
+    el.eventList.innerHTML = filtered
+      .map((ev) => `
+        <button class="event-item" type="button" data-open-url="${escapeHtml(ev.url)}">
+          <div class="ev-top">
+            <span class="ev-prov ${escapeHtml(ev.provider)}">${escapeHtml(ev.providerLabel)}</span>
+            <span class="ev-date">${escapeHtml(ev.dateTime)}</span>
+          </div>
+          <div class="ev-title">${escapeHtml(ev.title)}</div>
+          ${ev.scope ? `<div class="ev-scope">${escapeHtml(ev.scope)}</div>` : ""}
+        </button>
+      `)
+      .join("");
+  } else {
+    el.eventList.innerHTML = `<div class="ev-scope" style="padding:6px 2px;">${alerts.refreshing ? "正在拉取最新重置记录…" : "当前筛选下暂无记录"}</div>`;
+  }
+
+  const ts = Math.max(alerts.statusUpdatedAt || 0, alerts.resetsUpdatedAt || 0);
+  el.radarUpdated.textContent = ts > 0 ? `哨兵 ${formatAge(ts)}` : "哨兵待同步";
+  syncRadarDrawerVisibility();
+}
+
 function stopPolling() {
   if (pollTimer) {
     clearInterval(pollTimer);
@@ -692,13 +1107,11 @@ function ensurePolling() {
   pollTimer = setInterval(async () => {
     try {
       const res = await app.callServerTool({ name: "quota_status", arguments: {} });
-      if (res?.structuredContent) {
-        render(res.structuredContent);
-      }
+      if (res?.structuredContent) render(res.structuredContent);
     } catch {
       stopPolling();
     }
-  }, 400);
+  }, 450);
 }
 
 function setRefreshingVisual(active) {
@@ -711,19 +1124,18 @@ function render(data) {
   latest = data;
   sawInitialResult = true;
 
+  const anyRefreshing = Boolean(data.refreshing || data.alerts?.refreshing);
   setRefreshingVisual(data.refreshing);
-  if (data.refreshing) {
-    ensurePolling();
-  } else {
-    stopPolling();
-  }
+  if (anyRefreshing) ensurePolling();
+  else stopPolling();
 
   if (typeof data.serveMs === "number") {
     el.speedTag.textContent = `⚡${data.serveMs < 1 ? data.serveMs.toFixed(1) : Math.round(data.serveMs)}ms`;
     el.speedTag.classList.remove("hidden");
   }
 
-  // First-ever cold start (no cache yet, background fetch running)
+  renderAlertsSection(data.alerts);
+
   if (data.pending) {
     el.skeletonArea.classList.remove("hidden");
     el.errorArea.classList.add("hidden");
@@ -759,7 +1171,7 @@ function render(data) {
     ? wins.map((w, i) => renderWindowCard(w, i)).join("")
     : `<div class="wcard"><span class="wlabel">暂无周期限额窗口</span></div>`;
 
-  // Details drawer content
+  // Details drawer
   const extras = Array.isArray(data.extraLimits) ? data.extraLimits : [];
   if (extras.length > 0) {
     el.extraArea.classList.remove("hidden");
@@ -802,7 +1214,6 @@ function updateStatusLine() {
   if (!latest || latest.pending || !latest.ok) return;
   const ageStr = formatAge(latest.fetchedAt);
   const ver = latest.codexVersion ? ` · v${latest.codexVersion}` : "";
-
   if (latest.refreshing) {
     el.statusDot.className = "dot syncing";
     el.statusMsg.textContent = `后台静默更新中 · 缓存(${ageStr})`;
@@ -871,21 +1282,68 @@ function configureAutoRefresh() {
   }
 }
 
+// Event bindings
 el.refreshBtn.addEventListener("click", () => triggerRefresh());
 el.retryBtn.addEventListener("click", () => triggerRefresh());
 el.detailsToggle.addEventListener("click", () => {
   detailsOpen = !detailsOpen;
   syncDetailsVisibility();
 });
+el.latestResetBtn.addEventListener("click", () => {
+  radarOpen = !radarOpen;
+  syncRadarDrawerVisibility();
+});
+el.radarRefreshBtn.addEventListener("click", async () => {
+  if (!canCallTools) return;
+  try {
+    const res = await app.callServerTool({ name: "refresh_alerts", arguments: {} });
+    if (res?.structuredContent) render(res.structuredContent);
+  } catch {}
+});
+el.alertDismissBtn.addEventListener("click", async () => {
+  if (!canCallTools) return;
+  try {
+    const res = await app.callServerTool({
+      name: "dismiss_alerts",
+      arguments: activeAlertId ? { id: activeAlertId } : {},
+    });
+    if (res?.structuredContent) render(res.structuredContent);
+  } catch {}
+});
+el.alertOpenBtn.addEventListener("click", () => {
+  if (activeAlertUrl) safeOpenLink(activeAlertUrl);
+});
+el.osNotifyCheck.addEventListener("change", async () => {
+  if (!canCallTools) return;
+  try {
+    const res = await app.callServerTool({
+      name: "set_alert_prefs",
+      arguments: { osNotifyEnabled: Boolean(el.osNotifyCheck.checked) },
+    });
+    if (res?.structuredContent) render(res.structuredContent);
+  } catch {}
+});
+el.radarFilters.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-filter]");
+  if (!btn) return;
+  radarFilter = btn.getAttribute("data-filter") || "all";
+  el.radarFilters.querySelectorAll("[data-filter]").forEach((b) => {
+    b.classList.toggle("active", b === btn);
+  });
+  if (latest?.alerts) renderAlertsSection(latest.alerts);
+});
+el.radarBox.addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-open-url]");
+  if (!target) return;
+  const url = target.getAttribute("data-open-url");
+  if (url) safeOpenLink(url);
+});
 el.autoBtn.addEventListener("click", () => {
   autoIdx = (autoIdx + 1) % AUTO_MODES.length;
   configureAutoRefresh();
 });
-el.officialBtn.addEventListener("click", async () => {
-  try {
-    await app.openLink({ url: "https://chatgpt.com/codex/settings/usage" });
-  } catch {}
-});
+el.officialBtn.addEventListener("click", () => safeOpenLink("https://chatgpt.com/codex/settings/usage"));
+el.sentinelSiteBtn.addEventListener("click", () => safeOpenLink("https://airesetalert.com/"));
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && latest && latest.fetchedAt && !latest.refreshing && canCallTools) {
@@ -914,12 +1372,15 @@ applyTheme(app.getHostContext());
 
 const caps = app.getHostCapabilities() || {};
 canCallTools = Boolean(caps.serverTools);
+canOpenLinks = Boolean(caps.openLinks);
 if (!canCallTools) {
   el.refreshBtn.classList.add("hidden");
   el.autoBtn.classList.add("hidden");
+  el.radarRefreshBtn.classList.add("hidden");
 }
-if (caps.openLinks) {
+if (canOpenLinks) {
   el.officialBtn.classList.remove("hidden");
+  el.sentinelSiteBtn.classList.remove("hidden");
 }
 
 configureAutoRefresh();
