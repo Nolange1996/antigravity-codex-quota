@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "codex_quota": {
+      "command": "${PLUGIN_ROOT}/bin/codex-quota-mcp",
+      "args": ["--data-dir=${PLUGIN_DATA}"]
+    }
+  }
+}

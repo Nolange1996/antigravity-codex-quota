@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Codex 额度 HUD</title>
+<style>
+  :root {
+    --bg-0: var(--color-background-primary, #0d1017);
+    --bg-1: var(--color-background-secondary, #151922);
+    --bg-2: var(--color-background-tertiary, #1e2432);
+    --fg-0: var(--color-text-primary, #e6edf3);
+    --fg-1: var(--color-text-secondary, #9aa4b2);
+    --fg-2: var(--color-text-tertiary, #6b7485);
+    --bd-0: var(--color-border-primary, rgba(148, 163, 184, 0.22));
+    --bd-1: var(--color-border-secondary, rgba(148, 163, 184, 0.12));
+    --ok: var(--color-text-success, #10b981);
+    --warn: var(--color-text-warning, #f59e0b);
+    --danger: var(--color-text-danger, #ef4444);
+    --cyan: #06b6d4;
+    --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-0);
+    color: var(--fg-0);
+    font-family: var(--font);
+    font-size: 12.5px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .hud {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  /* Compact top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.32);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .plan-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--ok);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .speed-tag {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    appearance: none;
+    background: var(--bg-1);
+    color: var(--fg-1);
+    border: 1px solid var(--bd-0);
+    border-radius: 7px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--bg-2);
+    color: var(--fg-0);
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+
+  .icon-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .icon-btn.active {
+    color: var(--ok);
+    border-color: rgba(16, 185, 129, 0.4);
+  }
+
+  .spin { animation: spin 0.75s linear infinite; }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Quota cards grid: stacked in narrow side pane, 2-col in wide sidebar */
+  .windows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+  }
+
+  .wcard {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-0);
+    border-radius: 10px;
+    padding: 10px 12px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .wcard.danger {
+    border-color: rgba(239, 68, 68, 0.5);
+  }
+
+  .whead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .wlabel {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--fg-1);
+    text-transform: uppercase;
+  }
+
+  .wreset {
+    font-size: 11px;
+    color: var(--fg-1);
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .wreset strong {
+    color: var(--fg-0);
+    font-weight: 600;
+  }
+
+  .wmetric {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pct-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .pct-num {
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .pct-num.ok { color: var(--ok); }
+  .pct-num.warn { color: var(--warn); }
+  .pct-num.danger { color: var(--danger); }
+
+  .pct-sub {
+    font-size: 11px;
+    color: var(--fg-2);
+    font-weight: 500;
+  }
+
+  .pace-pill {
+    font-size: 11px;
+    font-weight: 650;
+    padding: 2px 7px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pace-pill.ok {
+    background: rgba(16, 185, 129, 0.13);
+    color: var(--ok);
+  }
+  .pace-pill.warn {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--warn);
+  }
+  .pace-pill.danger {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--danger);
+  }
+
+  /* Dual-layer progress bar with time-remaining pace marker */
+  .bar-outer {
+    position: relative;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    overflow: visible;
+  }
+
+  .bar-inner-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-fill.ok { background: linear-gradient(90deg, #10b981, #06b6d4); }
+  .bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .bar-fill.danger { background: linear-gradient(90deg, #ef4444, #f97316); }
+
+  .time-marker {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 2px;
+    background: var(--fg-0);
+    opacity: 0.78;
+    border-radius: 2px;
+    transform: translateX(-1px);
+    pointer-events: none;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.55);
+  }
+
+  .wfoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom compact status bar */
+  .statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    font-size: 11px;
+    color: var(--fg-2);
+  }
+
+  .status-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex-shrink: 0;
+  }
+  .dot.syncing {
+    background: var(--cyan);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .dot.warn { background: var(--warn); }
+  .dot.danger { background: var(--danger); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .status-msg {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pill-btn {
+    background: transparent;
+    border: 1px solid var(--bd-1);
+    border-radius: 6px;
+    color: var(--fg-1);
+    font-size: 10.5px;
+    font-family: inherit;
+    padding: 2px 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill-btn:hover {
+    background: var(--bg-2);
+    color: var(--fg-0);
+  }
+
+  /* Collapsible details drawer */
+  .details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 2px;
+    border-top: 1px solid var(--bd-1);
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 6px;
+  }
+
+  .mbox {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-1);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .mk { font-size: 10px; color: var(--fg-2); }
+  .mv { font-size: 12px; font-weight: 650; color: var(--fg-0); font-variant-numeric: tabular-nums; }
+
+  .extra-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .extra-row {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-1);
+    border-radius: 8px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+  }
+
+  .details-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--fg-2);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .link-btn {
+    background: transparent;
+    border: none;
+    color: var(--cyan);
+    font-size: 11px;
+    font-family: inherit;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .link-btn:hover { text-decoration: underline; }
+
+  /* Error & Skeleton */
+  .banner-err {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.38);
+    border-radius: 10px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .banner-err-title { font-weight: 700; color: var(--danger); font-size: 12.5px; }
+  .banner-err-msg { font-size: 11.5px; font-family: var(--mono); color: var(--fg-0); word-break: break-word; }
+
+  .skel {
+    height: 92px;
+    border-radius: 10px;
+    border: 1px solid var(--bd-1);
+    background: linear-gradient(90deg, var(--bg-1) 25%, var(--bg-2) 50%, var(--bg-1) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.1s infinite linear;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9" stroke="rgba(16,185,129,0.28)" stroke-width="2.6"/>
+          <path d="M12 3a9 9 0 1 1-7.79 13.5" stroke="#10b981" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M13 7L9.5 12.5H12L11 17l3.5-5.5H12L13 7z" fill="#34d399"/>
+        </svg>
+      </div>
+      <span class="brand-title">Codex</span>
+      <span id="planTag" class="plan-tag hidden">PLUS</span>
+      <span id="speedTag" class="speed-tag hidden"></span>
+    </div>
+
+    <div class="actions">
+      <button id="refreshBtn" class="icon-btn" type="button" title="刷新实时额度">
+        <svg id="refreshIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+      <button id="detailsToggle" class="icon-btn" type="button" title="展开/收起详情">详情</button>
+    </div>
+  </div>
+
+  <div id="skeletonArea" class="windows">
+    <div class="skel"></div>
+    <div class="skel"></div>
+  </div>
+
+  <div id="errorArea" class="banner-err hidden">
+    <div class="banner-err-title">无法获取 Codex 实时额度</div>
+    <div id="errorText" class="banner-err-msg"></div>
+    <div><button id="retryBtn" class="icon-btn" type="button">重试</button></div>
+  </div>
+
+  <div id="windowsArea" class="windows hidden"></div>
+
+  <div class="statusbar">
+    <div class="status-left">
+      <span id="statusDot" class="dot syncing"></span>
+      <span id="statusMsg" class="status-msg">正在连接本地 Codex…</span>
+    </div>
+    <button id="autoBtn" class="pill-btn" type="button" title="切换自动刷新周期（隐藏面板时自动暂停）">自动 2m</button>
+  </div>
+
+  <div id="detailsArea" class="details hidden">
+    <div id="extraArea" class="extra-list hidden"></div>
+    <div id="metaGrid" class="meta-grid"></div>
+    <div class="details-foot">
+      <span id="paceLegend">刻度线 = 窗口剩余时间基准（条在刻度右侧 = 节奏充裕）</span>
+      <button id="officialBtn" class="link-btn hidden" type="button">
+        <span>官方用量页</span>
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          <polyline points="15 3 21 3 21 9"/>
+          <line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+__SDK_BUNDLE__
+__SDK_BRIDGE__
+
+const app = new App({ name: "Codex 额度 HUD", version: "2.0.0" }, {});
+
+const AUTO_MODES = [
+  { sec: 120, label: "自动 2m" },
+  { sec: 300, label: "自动 5m" },
+  { sec: 0, label: "自动 关" },
+];
+
+let autoIdx = 0;
+let latest = null;
+let detailsOpen = window.innerWidth >= 540;
+let canCallTools = false;
+let pollTimer = null;
+let autoTimer = null;
+let tickTimer = null;
+let sawInitialResult = false;
+let cooldownToastTimer = null;
+
+const el = {
+  planTag: document.getElementById("planTag"),
+  speedTag: document.getElementById("speedTag"),
+  refreshBtn: document.getElementById("refreshBtn"),
+  refreshIcon: document.getElementById("refreshIcon"),
+  detailsToggle: document.getElementById("detailsToggle"),
+  skeletonArea: document.getElementById("skeletonArea"),
+  errorArea: document.getElementById("errorArea"),
+  errorText: document.getElementById("errorText"),
+  retryBtn: document.getElementById("retryBtn"),
+  windowsArea: document.getElementById("windowsArea"),
+  statusDot: document.getElementById("statusDot"),
+  statusMsg: document.getElementById("statusMsg"),
+  autoBtn: document.getElementById("autoBtn"),
+  detailsArea: document.getElementById("detailsArea"),
+  extraArea: document.getElementById("extraArea"),
+  metaGrid: document.getElementById("metaGrid"),
+  officialBtn: document.getElementById("officialBtn"),
+};
+
+function applyTheme(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function syncDetailsVisibility() {
+  el.detailsArea.classList.toggle("hidden", !detailsOpen || !latest || latest.pending || !latest.ok);
+  el.detailsToggle.classList.toggle("active", detailsOpen);
+}
+
+function computeTimeLeftPct(win) {
+  if (!win?.resetsAt || !win?.windowDurationMins) return null;
+  const total = win.windowDurationMins * 60;
+  if (total <= 0) return null;
+  const left = Math.max(0, win.resetsAt - Date.now() / 1000);
+  return Math.max(0, Math.min(100, (left / total) * 100));
+}
+
+function evaluatePace(remPct, timeLeftPct) {
+  if (remPct <= 20) {
+    return { cls: "danger", icon: "●", label: "额度紧张" };
+  }
+  if (timeLeftPct !== null) {
+    const delta = remPct - timeLeftPct;
+    if (delta < -15) return { cls: "danger", icon: "●", label: "消耗过快" };
+    if (delta < 0) return { cls: "warn", icon: "▲", label: "偏快" };
+    return { cls: "ok", icon: "●", label: "节奏充裕" };
+  }
+  if (remPct <= 40) return { cls: "warn", icon: "▲", label: "余量偏低" };
+  return { cls: "ok", icon: "●", label: "充裕" };
+}
+
+function formatShortCountdown(resetsAt) {
+  if (!resetsAt) return "—";
+  const diff = Math.max(0, Math.floor(resetsAt - Date.now() / 1000));
+  if (diff <= 0) return "已到点";
+  const d = Math.floor(diff / 86400);
+  const h = Math.floor((diff % 86400) / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+function formatResetClock(resetsAt) {
+  if (!resetsAt) return "";
+  try {
+    const dt = new Date(resetsAt * 1000);
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const hm = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+    if (dt.toDateString() === now.toDateString()) return hm;
+    const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (dt.toDateString() === tmr.toDateString()) return `明 ${hm}`;
+    return `${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${hm}`;
+  } catch {
+    return "";
+  }
+}
+
+function formatAge(fetchedAt) {
+  if (!fetchedAt) return "尚未同步";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000 - fetchedAt));
+  if (diff < 5) return "刚刚更新";
+  if (diff < 60) return `${diff} 秒前更新`;
+  const m = Math.floor(diff / 60);
+  if (m < 60) return `${m} 分钟前更新`;
+  return `${Math.floor(m / 60)} 小时前更新`;
+}
+
+function renderWindowCard(win, idx) {
+  const rem = Number(win.remainingPercent ?? 0);
+  const used = Number(win.usedPercent ?? 0);
+  const timeLeftPct = computeTimeLeftPct(win);
+  const pace = evaluatePace(rem, timeLeftPct);
+  const cd = formatShortCountdown(win.resetsAt);
+  const clk = formatResetClock(win.resetsAt);
+  const markerHtml =
+    timeLeftPct !== null
+      ? `<div class="time-marker" data-marker="${idx}" style="left:${timeLeftPct.toFixed(1)}%" title="时间基准：窗口剩余 ${Math.round(timeLeftPct)}% 时间"></div>`
+      : "";
+
+  return `
+    <div class="wcard ${pace.cls === "danger" ? "danger" : ""}">
+      <div class="whead">
+        <span class="wlabel">${escapeHtml(win.label)}</span>
+        <span class="wreset">↻ <strong data-cd="${idx}" data-resets="${win.resetsAt || ""}">${escapeHtml(cd)}</strong>${clk ? ` · ${escapeHtml(clk)}` : ""}</span>
+      </div>
+      <div class="wmetric">
+        <div class="pct-wrap">
+          <span class="pct-num ${pace.cls}">${rem}%</span>
+          <span class="pct-sub">剩余</span>
+        </div>
+        <span class="pace-pill ${pace.cls}">${pace.icon} ${pace.label}</span>
+      </div>
+      <div class="bar-outer" role="progressbar" aria-valuenow="${rem}" aria-valuemin="0" aria-valuemax="100">
+        <div class="bar-inner-clip">
+          <div class="bar-fill ${pace.cls}" style="width:${Math.max(0, Math.min(100, rem))}%"></div>
+        </div>
+        ${markerHtml}
+      </div>
+      <div class="wfoot">
+        <span>已用 ${used}%</span>
+        <span>${timeLeftPct !== null ? `窗口余时 ${Math.round(timeLeftPct)}%` : ""}</span>
+      </div>
+    </div>
+  `;
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function ensurePolling() {
+  if (pollTimer || !canCallTools) return;
+  pollTimer = setInterval(async () => {
+    try {
+      const res = await app.callServerTool({ name: "quota_status", arguments: {} });
+      if (res?.structuredContent) {
+        render(res.structuredContent);
+      }
+    } catch {
+      stopPolling();
+    }
+  }, 400);
+}
+
+function setRefreshingVisual(active) {
+  el.refreshIcon.classList.toggle("spin", Boolean(active));
+  el.refreshBtn.disabled = Boolean(active);
+}
+
+function render(data) {
+  if (!data) return;
+  latest = data;
+  sawInitialResult = true;
+
+  setRefreshingVisual(data.refreshing);
+  if (data.refreshing) {
+    ensurePolling();
+  } else {
+    stopPolling();
+  }
+
+  if (typeof data.serveMs === "number") {
+    el.speedTag.textContent = `⚡${data.serveMs < 1 ? data.serveMs.toFixed(1) : Math.round(data.serveMs)}ms`;
+    el.speedTag.classList.remove("hidden");
+  }
+
+  // First-ever cold start (no cache yet, background fetch running)
+  if (data.pending) {
+    el.skeletonArea.classList.remove("hidden");
+    el.errorArea.classList.add("hidden");
+    el.windowsArea.classList.add("hidden");
+    el.statusDot.className = "dot syncing";
+    el.statusMsg.textContent = "首次拉取 Codex 实时额度中…";
+    syncDetailsVisibility();
+    return;
+  }
+
+  el.skeletonArea.classList.add("hidden");
+
+  if (!data.ok) {
+    el.windowsArea.classList.add("hidden");
+    el.errorArea.classList.remove("hidden");
+    el.errorText.textContent = data.error || "未知错误";
+    el.statusDot.className = "dot danger";
+    el.statusMsg.textContent = "获取失败，点击重试";
+    syncDetailsVisibility();
+    return;
+  }
+
+  el.errorArea.classList.add("hidden");
+  el.windowsArea.classList.remove("hidden");
+
+  el.planTag.textContent = (data.planType || "chatgpt").toUpperCase();
+  el.planTag.classList.remove("hidden");
+
+  const wins = [];
+  if (data.primary) wins.push(data.primary);
+  if (data.secondary) wins.push(data.secondary);
+  el.windowsArea.innerHTML = wins.length
+    ? wins.map((w, i) => renderWindowCard(w, i)).join("")
+    : `<div class="wcard"><span class="wlabel">暂无周期限额窗口</span></div>`;
+
+  // Details drawer content
+  const extras = Array.isArray(data.extraLimits) ? data.extraLimits : [];
+  if (extras.length > 0) {
+    el.extraArea.classList.remove("hidden");
+    el.extraArea.innerHTML = extras
+      .map((ex) => {
+        const parts = [];
+        if (ex.primary) parts.push(`主窗余 ${ex.primary.remainingPercent}%`);
+        if (ex.secondary) parts.push(`周窗余 ${ex.secondary.remainingPercent}%`);
+        return `<div class="extra-row"><strong>${escapeHtml(ex.limitName || ex.limitId)}</strong><span>${escapeHtml(parts.join(" · "))}</span></div>`;
+      })
+      .join("");
+  } else {
+    el.extraArea.classList.add("hidden");
+    el.extraArea.innerHTML = "";
+  }
+
+  const credits = data.credits || {};
+  const creditsText = credits.unlimited
+    ? "无限"
+    : credits.hasCredits
+      ? `$${credits.balance}`
+      : "未开启 (0)";
+
+  const fetchText = data.lastFetchMs ? `${(data.lastFetchMs / 1000).toFixed(1)}s` : "—";
+  const meta = [
+    { k: "服务状态", v: data.ordinaryUsageAllowed ? "正常可用" : "已触及限流" },
+    { k: "附加 Credits", v: creditsText },
+    { k: "重置券", v: `${data.resetCreditsCount ?? 0} 张` },
+    { k: "缓存 / 抓取", v: `${data.serveMs ?? 0}ms / ${fetchText}` },
+  ];
+  el.metaGrid.innerHTML = meta
+    .map((m) => `<div class="mbox"><span class="mk">${escapeHtml(m.k)}</span><span class="mv">${escapeHtml(m.v)}</span></div>`)
+    .join("");
+
+  updateStatusLine();
+  syncDetailsVisibility();
+}
+
+function updateStatusLine() {
+  if (!latest || latest.pending || !latest.ok) return;
+  const ageStr = formatAge(latest.fetchedAt);
+  const ver = latest.codexVersion ? ` · v${latest.codexVersion}` : "";
+
+  if (latest.refreshing) {
+    el.statusDot.className = "dot syncing";
+    el.statusMsg.textContent = `后台静默更新中 · 缓存(${ageStr})`;
+  } else if (!latest.ordinaryUsageAllowed) {
+    el.statusDot.className = "dot danger";
+    el.statusMsg.textContent = `已限流 · ${ageStr}${ver}`;
+  } else if (latest.error) {
+    el.statusDot.className = "dot warn";
+    el.statusMsg.textContent = `${ageStr} · 上次刷新异常`;
+  } else {
+    el.statusDot.className = "dot";
+    el.statusMsg.textContent = `${ageStr}${ver}`;
+  }
+}
+
+function tickEverySecond() {
+  if (!latest || latest.pending || !latest.ok) return;
+  updateStatusLine();
+  let resetJustPassed = false;
+  document.querySelectorAll("[data-resets]").forEach((node) => {
+    const ts = Number(node.getAttribute("data-resets"));
+    if (ts > 0) {
+      node.textContent = formatShortCountdown(ts);
+      if (Date.now() / 1000 >= ts + 2 && (latest.fetchedAt || 0) < ts) {
+        resetJustPassed = true;
+      }
+    }
+  });
+  if (resetJustPassed && !latest.refreshing && canCallTools && !document.hidden) {
+    triggerRefresh();
+  }
+}
+
+async function triggerRefresh() {
+  if (!canCallTools) return;
+  try {
+    const res = await app.callServerTool({ name: "refresh_codex_quota", arguments: {} });
+    const sc = res?.structuredContent;
+    if (sc) {
+      render(sc);
+      if (!sc.refreshing && sc.cooldownRemainingSecs > 0) {
+        clearTimeout(cooldownToastTimer);
+        el.statusMsg.textContent = `已是最新，${sc.cooldownRemainingSecs} 秒后可再次强制刷新`;
+        cooldownToastTimer = setTimeout(updateStatusLine, 2600);
+      }
+    }
+  } catch (err) {
+    el.statusDot.className = "dot warn";
+    el.statusMsg.textContent = `刷新失败: ${err?.message || err}`;
+  }
+}
+
+function configureAutoRefresh() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+  const mode = AUTO_MODES[autoIdx];
+  el.autoBtn.textContent = mode.label;
+  if (mode.sec > 0 && canCallTools) {
+    autoTimer = setInterval(() => {
+      if (!document.hidden && (!latest || !latest.refreshing)) {
+        triggerRefresh();
+      }
+    }, mode.sec * 1000);
+  }
+}
+
+el.refreshBtn.addEventListener("click", () => triggerRefresh());
+el.retryBtn.addEventListener("click", () => triggerRefresh());
+el.detailsToggle.addEventListener("click", () => {
+  detailsOpen = !detailsOpen;
+  syncDetailsVisibility();
+});
+el.autoBtn.addEventListener("click", () => {
+  autoIdx = (autoIdx + 1) % AUTO_MODES.length;
+  configureAutoRefresh();
+});
+el.officialBtn.addEventListener("click", async () => {
+  try {
+    await app.openLink({ url: "https://chatgpt.com/codex/settings/usage" });
+  } catch {}
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && latest && latest.fetchedAt && !latest.refreshing && canCallTools) {
+    const age = Date.now() / 1000 - latest.fetchedAt;
+    if (age >= 60 && AUTO_MODES[autoIdx].sec > 0) {
+      triggerRefresh();
+    }
+  }
+});
+
+// Register handlers BEFORE connect()
+app.ontoolinput = () => {
+  if (!latest) el.skeletonArea.classList.remove("hidden");
+};
+app.ontoolresult = (result) => {
+  if (result?.structuredContent) render(result.structuredContent);
+};
+app.ontoolcancelled = () => {
+  stopPolling();
+  setRefreshingVisual(false);
+};
+app.onhostcontextchanged = (ctx) => applyTheme(ctx);
+
+await app.connect();
+applyTheme(app.getHostContext());
+
+const caps = app.getHostCapabilities() || {};
+canCallTools = Boolean(caps.serverTools);
+if (!canCallTools) {
+  el.refreshBtn.classList.add("hidden");
+  el.autoBtn.classList.add("hidden");
+}
+if (caps.openLinks) {
+  el.officialBtn.classList.remove("hidden");
+}
+
+configureAutoRefresh();
+tickTimer = setInterval(tickEverySecond, 1000);
+
+setTimeout(() => {
+  if (!sawInitialResult && canCallTools) {
+    app.callServerTool({ name: "quota_status", arguments: {} }).then((res) => {
+      if (res?.structuredContent) render(res.structuredContent);
+    }).catch(() => {});
+  }
+}, 900);
+</script>
+</body>
+</html>
